@@ -1,0 +1,85 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Round {
+  id          String    @id @default(cuid())
+  roundNumber Int       @unique
+  startedAt   DateTime
+  endsAt      DateTime
+  endedAt     DateTime?
+  status      String    @default("active") // "active" | "completed"
+
+  // Winner info (populated when round ends)
+  winnerWallet    String?
+  winnerBuyAmount Float?
+  winnerBuyTx     String?
+  jackpotAmount   Float   @default(0)
+  payoutTx        String?
+
+  // Relations
+  buys Buy[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([roundNumber])
+}
+
+model Buy {
+  id      String @id @default(cuid())
+  roundId String
+  round   Round  @relation(fields: [roundId], references: [id])
+
+  wallet      String
+  amount      Float // SOL amount
+  txSignature String   @unique
+  timestamp   DateTime
+
+  qualified     Boolean // Met threshold at time of buy
+  becameLeader  Boolean @default(false)
+  timeRemaining Int // Seconds left when buy occurred
+  threshold     Int // Min SOL required at time of buy
+
+  createdAt DateTime @default(now())
+
+  @@index([roundId])
+  @@index([wallet])
+  @@index([qualified])
+}
+
+model Winner {
+  id          String @id @default(cuid())
+  roundNumber Int
+  wallet      String
+  amount      Float // Jackpot won
+  buyAmount   Float // Their winning buy size
+  txSignature String // Payout tx
+
+  // Social posts
+  tweetId     String?
+  tgMessageId String?
+
+  timestamp DateTime
+  createdAt DateTime @default(now())
+
+  @@index([wallet])
+  @@index([roundNumber])
+}
+
+model FeeAccumulator {
+  id          String   @id @default(cuid())
+  roundId     String
+  amount      Float
+  txSignature String   @unique
+  timestamp   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([roundId])
+}
